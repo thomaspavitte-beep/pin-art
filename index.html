@@ -1,0 +1,175 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Pin Art</title>
+  <style>
+    :root {
+      --bg: #121316;
+      --panel: rgba(22, 23, 27, 0.82);
+      --line: rgba(255, 255, 255, 0.09);
+      --text: #e8e8ea;
+      --dim: #9a9ba1;
+    }
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    html, body { height: 100%; overflow: hidden; }
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+    #stage { position: fixed; inset: 0; }
+    #stage canvas { display: block; }
+
+    header {
+      position: fixed; top: 20px; left: 24px; z-index: 5;
+      pointer-events: none;
+    }
+    header h1 {
+      font-size: 15px; font-weight: 650; letter-spacing: 0.14em;
+      text-transform: uppercase;
+    }
+    header p { font-size: 12.5px; color: var(--dim); margin-top: 3px; }
+
+    #bar {
+      position: fixed; left: 50%; bottom: 18px; transform: translateX(-50%);
+      z-index: 5;
+      display: flex; align-items: center; gap: 14px;
+      padding: 10px 14px;
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      max-width: calc(100vw - 24px);
+      flex-wrap: wrap; justify-content: center;
+    }
+    .group { display: flex; align-items: center; gap: 8px; }
+    .sep { width: 1px; height: 26px; background: var(--line); }
+
+    .thumb {
+      width: 40px; height: 50px; border-radius: 7px;
+      border: 1px solid var(--line);
+      cursor: pointer; display: block;
+      opacity: 0.75; transition: opacity 0.15s, border-color 0.15s;
+      background: #000;
+    }
+    .thumb:hover { opacity: 1; }
+    .thumb.active { opacity: 1; border-color: rgba(255, 255, 255, 0.45); }
+
+    button, label.btn {
+      font: inherit; font-size: 12.5px; font-weight: 550;
+      color: var(--text);
+      background: rgba(255, 255, 255, 0.07);
+      border: 1px solid var(--line);
+      border-radius: 9px;
+      padding: 7px 13px;
+      cursor: pointer;
+      transition: background 0.15s;
+      white-space: nowrap;
+    }
+    button:hover, label.btn:hover { background: rgba(255, 255, 255, 0.13); }
+    button.on { background: rgba(255, 255, 255, 0.22); }
+
+    .slider { display: flex; align-items: center; gap: 8px; }
+    .slider span { font-size: 11.5px; color: var(--dim); letter-spacing: 0.02em; }
+    input[type="range"] {
+      -webkit-appearance: none; appearance: none;
+      width: 90px; height: 3px; border-radius: 2px;
+      background: rgba(255, 255, 255, 0.18); outline: none;
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none; appearance: none;
+      width: 13px; height: 13px; border-radius: 50%;
+      background: #dcdce0; cursor: pointer;
+    }
+
+    #textpop {
+      position: absolute;
+      bottom: calc(100% + 10px);
+      left: 50%;
+      transform: translateX(-50%);
+      display: none;
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      padding: 10px;
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+    }
+    #textpop.show { display: block; }
+    #textpop input {
+      font: inherit; font-size: 14px;
+      color: var(--text);
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      padding: 8px 12px;
+      width: 250px;
+      outline: none;
+    }
+
+    @media (max-width: 560px) {
+      #bar { gap: 8px; padding: 8px 10px; border-radius: 12px; }
+      .group { flex-wrap: wrap; justify-content: center; gap: 6px; }
+      .sep { display: none; }
+      .thumb { width: 34px; height: 42px; }
+      button, label.btn { padding: 6px 10px; font-size: 12px; }
+      input[type="range"] { width: 64px; }
+    }
+
+    #drop {
+      position: fixed; inset: 0; z-index: 10;
+      display: none; align-items: center; justify-content: center;
+      background: rgba(10, 10, 12, 0.72);
+      backdrop-filter: blur(4px);
+      pointer-events: none;
+    }
+    #drop.show { display: flex; }
+    #drop div {
+      font-size: 15px; font-weight: 550; color: var(--text);
+      border: 1.5px dashed rgba(255, 255, 255, 0.4);
+      border-radius: 16px; padding: 34px 54px;
+    }
+  </style>
+</head>
+<body>
+  <div id="stage"></div>
+
+  <header>
+    <h1>Pin Art</h1>
+    <p>Drop any image onto the board &middot; drag to orbit</p>
+  </header>
+
+  <div id="bar">
+    <div class="group" id="demos"></div>
+    <div class="sep"></div>
+    <div class="group">
+      <label class="btn" for="file">Upload</label>
+      <input type="file" id="file" accept="image/*,video/*" hidden />
+      <button id="webcam">Webcam</button>
+      <button id="textbtn">Text</button>
+      <button id="livebtn" hidden></button>
+    </div>
+    <div class="sep"></div>
+    <div class="group">
+      <button id="invert">Invert</button>
+      <div class="slider">
+        <span>Depth</span>
+        <input type="range" id="depth" min="2" max="8" step="0.1" value="6" />
+      </div>
+      <button id="flatten">Flatten</button>
+      <button id="save">Save</button>
+    </div>
+    <div id="textpop">
+      <input type="text" id="textinput" placeholder="Type into the pins&hellip;" maxlength="60" autocomplete="off" />
+    </div>
+  </div>
+
+  <div id="drop"><div>Drop image to press it into the pins</div></div>
+
+  <script type="module" src="/src/main.js"></script>
+</body>
+</html>
